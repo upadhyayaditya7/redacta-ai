@@ -351,10 +351,19 @@ font-size:11.5px!important;height:34px!important;padding:0 11px!important}
 box-shadow:0 0 0 3px rgba(216,242,78,.09)!important}
 .stTextInput input::placeholder{color:#4c4c55!important}
 [data-testid=stSidebar] [data-testid=stWidgetLabel] p{font-size:11px!important;color:var(--muted)!important}
-[data-baseweb=tag]{background:#1a1a20!important;border:1px solid var(--line2)!important;
-color:#c9c9d3!important;border-radius:6px!important;font-family:var(--mono)!important;
+/* Streamlit >=1.5x dropped BaseWeb's [data-baseweb=tag] markup for a plain
+   span[data-tag]; the old selectors matched nothing, so the pills kept the
+   theme's light background under the app's light text. */
+[data-testid=stMultiSelect] [data-tag]{background:#1a1a20!important;
+border:1px solid var(--line2)!important;color:#c9c9d3!important;
+border-radius:6px!important;font-family:var(--mono)!important;
 font-size:10.5px!important}
-[data-baseweb=tag] svg{color:#71717c!important}
+[data-testid=stMultiSelect] [data-tag] span{color:#c9c9d3!important}
+[data-testid=stMultiSelect] [data-tag] button{background:transparent!important;
+color:#71717c!important}
+[data-testid=stMultiSelect] [data-tag] svg{fill:#71717c!important;color:#71717c!important}
+[data-testid=stMultiSelect] [data-tag]:hover{background:#23232b!important;
+border-color:#3a3a45!important}
 [data-testid=stExpander]{border:1px solid var(--line)!important;border-radius:9px!important;
 background:transparent!important;margin-top:2px}
 [data-testid=stExpander] summary{padding:9px 12px!important}

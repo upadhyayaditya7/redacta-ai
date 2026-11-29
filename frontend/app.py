@@ -277,13 +277,13 @@ color:#8fe3ae;border:1px solid rgba(95,217,141,.32);border-radius:4px;padding:2p
 .verify.bad .g{color:#f4a3a3;border-color:rgba(239,111,111,.38)}
 
 /* --------------------------------------------------------- token rows */
-.tok-row{display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1.25fr);
-gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #16161b;
-font-family:var(--mono);font-size:11.5px}
-.tok-row:last-child{border-bottom:none}
-.tok-row .tok{color:#e6e6ec}
-.tok-row .arr{color:#3a3a44;text-align:center}
-.tok-row .hint{color:var(--trace)}
+.tok-cell{display:flex;align-items:center;min-height:34px;padding:4px 0;
+border-bottom:1px solid #16161b;font-family:var(--mono);font-size:11.5px}
+.tok-arr{display:flex;align-items:center;justify-content:center;min-height:34px;padding:4px 0;
+border-bottom:1px solid #16161b;color:#3a3a44;font-family:var(--mono);font-size:11.5px}
+.tok-cell .tok{color:#e6e6ec}
+.tok-cell .hint{color:var(--trace)}
+.tok-cell .revealed{color:#effff5;overflow-wrap:anywhere}
 
 /* -------------------------------------------------------------- alerts */
 [data-testid=stAlert],[data-testid=stAlertContainer]{border-radius:9px!important;
@@ -545,9 +545,20 @@ with st.sidebar:
                     st.session_state.vault_unlocked = False
                     st.error(f"Could not unlock this vault: {exc}")
     else:
+        # Typed twice on creation: a typo here would lock out every token this
+        # vault ever issues, and there is no recovery path by design.
+        vault_confirm = st.text_input(
+            "Confirm passphrase", type="password", label_visibility="collapsed",
+            placeholder="Confirm passphrase", key="vault_confirm",
+            help="Repeat the passphrase — a mismatch would lock out every token.",
+        )
         if st.button("Create vault", use_container_width=True):
-            if not vault_pass:
-                st.warning("Enter a passphrase first.")
+            if not vault_pass or not vault_confirm:
+                st.warning("Type the passphrase twice to create the vault.")
+            elif len(vault_pass) < 8:
+                st.warning("Use at least 8 characters — a lost passphrase cannot be recovered.")
+            elif vault_pass != vault_confirm:
+                st.error("The two passphrases don't match.")
             else:
                 vault_obj.create(vault_pass)
                 st.session_state.vault_unlocked = True
@@ -711,6 +722,17 @@ if run_scan or run_redact:
     types = _types_from_selection(selected)
     with st.spinner("Analysing on-device…"):
         report = pipeline.analyze(input_text, types)
+    # Kept in session state so the results survive a rerun: every widget click
+    # (the vault's Reveal buttons included) reruns this script, and a table that
+    # vanished on click would be useless to demo with.
+    st.session_state["text_report"] = report
+    st.session_state["text_types"] = types
+    if run_redact:
+        st.session_state["last_result"] = redact_text(input_text, report, vault_active, types)
+
+if "text_report" in st.session_state:
+    report = st.session_state["text_report"]
+    types = st.session_state["text_types"]
 
     rows = ['<div class="frow hdr"><span>Type</span><span>Value</span>'
             '<span>Basis</span><span style="text-align:right">Conf</span></div>']
@@ -759,9 +781,6 @@ if run_scan or run_redact:
             st.caption("AI NER tier not installed here — checksum-validated regex ran solo. Still 100% local.")
 
     with tab2:
-        if run_redact:
-            result = redact_text(input_text, report, vault_active, types)
-            st.session_state["last_result"] = result
         if "last_result" in st.session_state:
             result = st.session_state["last_result"]
             tcheck = verify_text(result.redacted_text, result.report)
@@ -781,20 +800,51 @@ if run_scan or run_redact:
                         unsafe_allow_html=True)
             st.code(result.redacted_text or "—", language="text")
             if result.token_map and vault_active:
-                token_rows = "".join(
-                    f'<div class="tok-row"><span class="tok">{tok}</span>'
-                    f'<span class="arr">→</span><span class="hint">{vault_obj.entry_hint(tok)}</span></div>'
-                    for tok in list(result.token_map)[:12]
-                )
                 st.markdown(
                     '<div class="panel-head" style="margin-top:16px">'
                     '<span class="eyebrow">Vault tokens</span>'
-                    '<span class="meta">originals encrypted on this disk</span></div>'
-                    + token_rows
-                    + '<div class="rail-note">Reveal from the CLI: '
-                      '<code>python app.py reveal «RDCT-…» --vault-pass …</code></div>',
+                    f'<span class="meta">{len(result.token_map)} values encrypted on this disk</span></div>',
                     unsafe_allow_html=True,
                 )
+                # Reveal is a UI action, not a CLI one: reversibility has to be
+                # demonstrable without a terminal. Decryption happens in memory
+                # for this page only — the vault file itself stays ciphertext.
+                revealed: dict[str, str] = st.session_state.setdefault("revealed", {})
+                for tok in result.token_map:
+                    c_tok, c_arr, c_val, c_btn = st.columns([1.5, 0.25, 2.0, 1.0])
+                    c_tok.markdown(
+                        f'<div class="tok-cell"><span class="tok">{tok}</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                    c_arr.markdown('<div class="tok-arr">→</div>', unsafe_allow_html=True)
+                    if tok in revealed:
+                        if c_btn.button("Hide", key=f"hide-{tok}", use_container_width=True):
+                            revealed.pop(tok, None)
+                            st.rerun()
+                    else:
+                        if c_btn.button("Reveal", key=f"reveal-{tok}", use_container_width=True):
+                            try:
+                                revealed[tok] = vault_obj.reveal(tok)
+                            except Exception as exc:  # noqa: BLE001 - show the real reason
+                                st.error(f"Could not reveal {tok}: {exc}")
+                            else:
+                                # Rerun so the row, its button label and the panel
+                                # state all agree; the results themselves are
+                                # replayed from session state.
+                                st.rerun()
+                    if tok in revealed:
+                        c_val.markdown(
+                            '<div class="tok-cell"><span class="revealed">'
+                            f"{html.escape(revealed[tok])}</span></div>",
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        c_val.markdown(
+                            '<div class="tok-cell"><span class="hint">'
+                            f"{vault_obj.entry_hint(tok)}</span></div>",
+                            unsafe_allow_html=True,
+                        )
+                st.caption("Reveal decrypts in memory on this device — the vault file itself stays encrypted.")
             elif result.token_map:
                 st.info("Vault locked — redactions were irreversible. Enter a passphrase in the rail "
                         "and redact again for reversible tokens.")

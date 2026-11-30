@@ -705,107 +705,13 @@ with st.container(border=True):
     b3.markdown(f'<div class="count">{len(input_text):,} characters</div>',
                 unsafe_allow_html=True)
 
-# ------------------------------------------------------ file upload ----
-with st.container(border=True):
-    st.markdown(
-        '<div class="panel-head"><span class="eyebrow">File</span>'
-        '<span class="meta">PDF · PNG · JPG · TXT · CSV · JSON</span></div>',
-        unsafe_allow_html=True,
-    )
-    upload = st.file_uploader(
-        "Upload", type=["pdf", "png", "jpg", "jpeg", "bmp", "webp", "txt", "md", "csv", "json"],
-        label_visibility="collapsed",
-        help="Processed locally — the file never leaves this machine.",
-    )
+# Results are rendered immediately below (before the File panel) so a run
+# never drops the reader below the fold looking for its own output.
+_have_text = bool(input_text.strip())
+if (run_scan or run_redact) and not _have_text:
+    st.warning("Nothing to analyse yet — paste a statement or click Sample.")
 
-if upload is not None:
-    suffix = Path(upload.name).suffix.lower()
-    tmp = Path("data") / "uploads"
-    tmp.mkdir(parents=True, exist_ok=True)
-    local_path = tmp / upload.name
-    local_path.write_bytes(upload.getvalue())
-
-    up_col1, up_col2 = st.columns([1.2, 3.8])
-    if up_col1.button("Redact file", type="primary", use_container_width=True):
-        with st.spinner("Redacting on-device…"):
-            try:
-                if suffix == ".pdf":
-                    result, out_path = redact_pdf(local_path, pipeline, vault_active,
-                                                  _types_from_selection(selected))
-                elif suffix in {".png", ".jpg", ".jpeg", ".bmp", ".webp"}:
-                    result, out_path = redact_image(local_path, pipeline, vault_active,
-                                                    _types_from_selection(selected))
-                else:
-                    text = local_path.read_text(encoding="utf-8", errors="replace")
-                    report = pipeline.analyze(text, _types_from_selection(selected))
-                    result = redact_text(text, report, vault_active,
-                                         _types_from_selection(selected))
-                    out_path = tmp / (local_path.stem + ".redacted.txt")
-                    out_path.write_text(result.redacted_text, encoding="utf-8")
-                # Re-read what we just produced: detection counts are a claim,
-                # this is the check that the values are actually gone.
-                check = verify_output(out_path, result.report)
-                st.session_state["file_result"] = (upload.name, out_path, result)
-                st.session_state["file_verify"] = check
-                # Audit record for the file run.
-                rec = build_record(
-                    source=upload.name,
-                    report=result.report,
-                    result=result,
-                    vault_hints={t: vault_obj.entry_hint(t) for t in result.token_map} if vault_active else None,
-                    verification=check.as_dict(),
-                )
-                st.session_state["file_audit"] = rec.to_json()
-            except Exception as exc:  # noqa: BLE001 — surface OCR/parse errors in the UI
-                st.error(f"Could not process this file: {exc}")
-
-    if "file_result" in st.session_state and st.session_state["file_result"][0] == upload.name:
-        name, out_path, fresult = st.session_state["file_result"]
-        out_name = Path(out_path).name
-        data = Path(out_path).read_bytes()
-        check = st.session_state.get("file_verify")
-        st.markdown(
-            '<div class="section-head"><span class="eyebrow">File output</span>'
-            f'<span class="meta">{html.escape(out_name)}</span></div>',
-            unsafe_allow_html=True,
-        )
-        if check is not None:
-            st.markdown(_verify_bar(check, "Verification failed — "), unsafe_allow_html=True)
-            if not check.ok:
-                for leak in check.leaks[:5]:
-                    st.caption(f"• {leak.label} still readable in {leak.where} ({leak.hint})")
-        st.markdown(
-            '<div class="stats three">'
-            f'<div class="stat"><div class="stat-num">{fresult.redacted_count}</div>'
-            '<div class="stat-lbl">Entities redacted</div></div>'
-            f'<div class="stat"><div class="stat-num">{fresult.vaulted_count}</div>'
-            '<div class="stat-lbl">Vaulted · reversible</div></div>'
-            f'<div class="stat"><div class="stat-num">{fresult.metadata_dropped + fresult.annotations_removed}</div>'
-            '<div class="stat-lbl">Metadata · annotations cleared</div></div>'
-            "</div>",
-            unsafe_allow_html=True,
-        )
-        if fresult.metadata_dropped or fresult.annotations_removed:
-            st.caption(
-                f"Also cleared {fresult.metadata_dropped} metadata field(s) and removed "
-                f"{fresult.annotations_removed} annotation(s) from the copy."
-            )
-        dl1, dl2 = st.columns([1.3, 1.3])
-        if check is None or check.ok:
-            dl1.download_button("Download redacted file", data, file_name=out_name,
-                                use_container_width=True)
-        else:
-            dl1.button("Download withheld", disabled=True, use_container_width=True)
-        if "file_audit" in st.session_state:
-            dl2.download_button("Audit log (JSON)", st.session_state["file_audit"],
-                                file_name=out_name + ".audit.json", mime="application/json",
-                                use_container_width=True)
-
-if run_scan or run_redact:
-    if not input_text.strip():
-        st.warning("Nothing to analyse yet — paste text or click Load sample.")
-        st.stop()
-
+if (run_scan or run_redact) and _have_text:
     types = _types_from_selection(selected)
     with st.spinner("Analysing on-device…"):
         report = pipeline.analyze(input_text, types)
@@ -948,6 +854,102 @@ if "text_report" in st.session_state:
             "vault_path": str(vault_obj.path),
             "entity_types_selected": None if types is None else [t.value for t in types],
         })
+
+# ------------------------------------------------------ file upload ----
+with st.container(border=True):
+    st.markdown(
+        '<div class="panel-head"><span class="eyebrow">File</span>'
+        '<span class="meta">PDF · PNG · JPG · TXT · CSV · JSON</span></div>',
+        unsafe_allow_html=True,
+    )
+    upload = st.file_uploader(
+        "Upload", type=["pdf", "png", "jpg", "jpeg", "bmp", "webp", "txt", "md", "csv", "json"],
+        label_visibility="collapsed",
+        help="Processed locally — the file never leaves this machine.",
+    )
+
+if upload is not None:
+    suffix = Path(upload.name).suffix.lower()
+    tmp = Path("data") / "uploads"
+    tmp.mkdir(parents=True, exist_ok=True)
+    local_path = tmp / upload.name
+    local_path.write_bytes(upload.getvalue())
+
+    up_col1, up_col2 = st.columns([1.2, 3.8])
+    if up_col1.button("Redact file", type="primary", use_container_width=True):
+        with st.spinner("Redacting on-device…"):
+            try:
+                if suffix == ".pdf":
+                    result, out_path = redact_pdf(local_path, pipeline, vault_active,
+                                                  _types_from_selection(selected))
+                elif suffix in {".png", ".jpg", ".jpeg", ".bmp", ".webp"}:
+                    result, out_path = redact_image(local_path, pipeline, vault_active,
+                                                    _types_from_selection(selected))
+                else:
+                    text = local_path.read_text(encoding="utf-8", errors="replace")
+                    report = pipeline.analyze(text, _types_from_selection(selected))
+                    result = redact_text(text, report, vault_active,
+                                         _types_from_selection(selected))
+                    out_path = tmp / (local_path.stem + ".redacted.txt")
+                    out_path.write_text(result.redacted_text, encoding="utf-8")
+                # Re-read what we just produced: detection counts are a claim,
+                # this is the check that the values are actually gone.
+                check = verify_output(out_path, result.report)
+                st.session_state["file_result"] = (upload.name, out_path, result)
+                st.session_state["file_verify"] = check
+                # Audit record for the file run.
+                rec = build_record(
+                    source=upload.name,
+                    report=result.report,
+                    result=result,
+                    vault_hints={t: vault_obj.entry_hint(t) for t in result.token_map} if vault_active else None,
+                    verification=check.as_dict(),
+                )
+                st.session_state["file_audit"] = rec.to_json()
+            except Exception as exc:  # noqa: BLE001 — surface OCR/parse errors in the UI
+                st.error(f"Could not process this file: {exc}")
+
+    if "file_result" in st.session_state and st.session_state["file_result"][0] == upload.name:
+        name, out_path, fresult = st.session_state["file_result"]
+        out_name = Path(out_path).name
+        data = Path(out_path).read_bytes()
+        check = st.session_state.get("file_verify")
+        st.markdown(
+            '<div class="section-head"><span class="eyebrow">File output</span>'
+            f'<span class="meta">{html.escape(out_name)}</span></div>',
+            unsafe_allow_html=True,
+        )
+        if check is not None:
+            st.markdown(_verify_bar(check, "Verification failed — "), unsafe_allow_html=True)
+            if not check.ok:
+                for leak in check.leaks[:5]:
+                    st.caption(f"• {leak.label} still readable in {leak.where} ({leak.hint})")
+        st.markdown(
+            '<div class="stats three">'
+            f'<div class="stat"><div class="stat-num">{fresult.redacted_count}</div>'
+            '<div class="stat-lbl">Entities redacted</div></div>'
+            f'<div class="stat"><div class="stat-num">{fresult.vaulted_count}</div>'
+            '<div class="stat-lbl">Vaulted · reversible</div></div>'
+            f'<div class="stat"><div class="stat-num">{fresult.metadata_dropped + fresult.annotations_removed}</div>'
+            '<div class="stat-lbl">Metadata · annotations cleared</div></div>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        if fresult.metadata_dropped or fresult.annotations_removed:
+            st.caption(
+                f"Also cleared {fresult.metadata_dropped} metadata field(s) and removed "
+                f"{fresult.annotations_removed} annotation(s) from the copy."
+            )
+        dl1, dl2 = st.columns([1.3, 1.3])
+        if check is None or check.ok:
+            dl1.download_button("Download redacted file", data, file_name=out_name,
+                                use_container_width=True)
+        else:
+            dl1.button("Download withheld", disabled=True, use_container_width=True)
+        if "file_audit" in st.session_state:
+            dl2.download_button("Audit log (JSON)", st.session_state["file_audit"],
+                                file_name=out_name + ".audit.json", mime="application/json",
+                                use_container_width=True)
 
 st.markdown(
     '<div class="foot"><span><b>Redacta</b> · Snapdragon® AI Lab Build &amp; Present Challenge</span>'

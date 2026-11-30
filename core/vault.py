@@ -145,6 +145,31 @@ class Vault:
         self._save()
         return token
 
+    def lock(self) -> None:
+        """Forget the key and every decrypted entry held in memory."""
+        self._salt = b""
+        self._key = b""
+        self._entries = {}
+        self._index = {}
+
+    def stored_count(self) -> int:
+        """How many values this vault holds — readable without the passphrase.
+
+        The sidebar shows this whether the vault is open or shut, so the panel
+        can state what is sealed on disk instead of asking the reader to trust
+        a one-line status note.
+        """
+        if self._key:
+            return len(self._entries)
+        if not self.path.exists():
+            return 0
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return 0
+        entries = raw.get("entries") if isinstance(raw, dict) else None
+        return len(entries) if isinstance(entries, dict) else 0
+
     def reveal(self, token: str) -> str:
         """Decrypt a placeholder back to the original value."""
         if token not in self._entries:

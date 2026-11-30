@@ -363,6 +363,26 @@ letter-spacing:.02em;color:var(--dim);margin:10px 0 0}
 .rail-note i{width:5px;height:5px;border-radius:50%;background:var(--trace);flex:none}
 .rail-note i.ok{background:var(--ok);box-shadow:0 0 7px rgba(95,217,141,.55)}
 .rail-note i.warn{background:var(--warn)}
+/* Vault state card — the panel has to say what it is doing. */
+.vcard{border:1px solid var(--line);border-radius:9px;background:#0c0c10;
+padding:11px 12px;margin:0 0 10px}
+.vcard.ok{border-color:rgba(95,217,141,.30);
+background:linear-gradient(180deg,rgba(95,217,141,.08),rgba(95,217,141,.02))}
+.vstate{display:flex;align-items:center;gap:8px;font-family:var(--mono);
+font-size:11.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
+.vstate i{width:6px;height:6px;border-radius:50%;background:var(--trace);flex:none}
+.vcard.ok .vstate{color:#93e7b3}
+.vcard.ok .vstate i{background:var(--ok);box-shadow:0 0 8px rgba(95,217,141,.6)}
+.vcard p{font-size:12px!important;line-height:1.55!important;color:#a3a3ae!important;
+margin:7px 0 9px!important;font-weight:400!important}
+.vcard p b{color:#ececee!important;font-weight:600}
+.vrow{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);
+font-size:11.5px;color:var(--dim);border-top:1px solid #191920;padding-top:7px;
+margin-top:7px}
+.vrow b{color:#dcdce4;font-weight:500;overflow-wrap:anywhere;text-align:right}
+[data-testid=stSidebar] p.vpolicy{font-family:var(--mono)!important;font-size:11px!important;
+line-height:1.7!important;color:var(--trace)!important;margin:10px 0 0!important}
+[data-testid=stSidebar] p.vpolicy b{color:var(--dim)!important;font-weight:500}
 [data-testid=stSidebar] .stButton button{width:100%;height:34px!important;min-height:34px!important;
 font-size:12.5px!important;padding:0 14px!important;background:#14141a!important}
 [data-testid=stSidebar] .stButton button p{font-size:12.5px!important}
@@ -549,33 +569,74 @@ with st.sidebar:
         st.session_state.pipeline = RedactionPipeline(use_ner=use_ner)
 
     st.markdown('<span class="rail-label"><b>02</b>Vault</span>', unsafe_allow_html=True)
-    st.markdown(
-        '<p class="rail-help">Keeps every replaced value encrypted on this device. '
-        'Unlock it to swap redactions back into a document later; leave it locked and '
-        'redactions are permanent.</p>',
-        unsafe_allow_html=True,
-    )
-    vault_pass = st.text_input(
-        "Vault passphrase", type="password", label_visibility="collapsed",
-        placeholder="Passphrase",
-        help="Decrypts redactions locally — never leaves this machine.",
-    )
-    # Unlock and create are deliberately separate actions: a mistyped passphrase
-    # must never be read as "there is no vault here" and overwrite the real one,
-    # which would make every «RDCT-…» token ever issued unrecoverable.
-    if vault_obj.exists():
+
+    # The panel states its own condition: a one-line "unlocked" note left the
+    # reader guessing what the vault held and whether redactions were reversible.
+    vault_unlocked = st.session_state.vault_unlocked
+    sealed = vault_obj.stored_count()
+    vault_file = f"{vault_obj.path.parent.name}/{vault_obj.path.name}"
+
+    if vault_unlocked:
+        st.markdown(
+            f'<div class="vcard ok">'
+            f'<div class="vstate"><i></i>Unlocked</div>'
+            f'<p>New redactions become <b>tickets</b> — the original stays encrypted '
+            f'on this disk and can be revealed later.</p>'
+            f'<div class="vrow"><span>values sealed</span><b>{sealed:,}</b></div>'
+            f'<div class="vrow"><span>file</span><b>{html.escape(vault_file)}</b></div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("Lock vault", use_container_width=True):
+            vault_obj.lock()
+            st.session_state.vault_unlocked = False
+            st.session_state.pop("revealed", None)
+            st.rerun()
+    elif vault_obj.exists():
+        st.markdown(
+            f'<div class="vcard">'
+            f'<div class="vstate"><i></i>Locked</div>'
+            f'<p>Redactions made now are <b>permanent</b>. Unlock to turn them into '
+            f'tickets you can come back to.</p>'
+            f'<div class="vrow"><span>values sealed</span><b>{sealed:,}</b></div>'
+            f'<div class="vrow"><span>file</span><b>{html.escape(vault_file)}</b></div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+        vault_pass = st.text_input(
+            "Vault passphrase", type="password", label_visibility="collapsed",
+            placeholder="Passphrase",
+            help="Decrypts redactions locally — never leaves this machine.",
+        )
+        # Unlock and create are deliberately separate actions: a mistyped
+        # passphrase must never be read as "there is no vault here" and
+        # overwrite the real one, orphaning every «RDCT-…» token ever issued.
         if st.button("Unlock vault", use_container_width=True):
             if not vault_pass:
                 st.warning("Enter a passphrase first.")
             else:
                 try:
                     vault_obj.load(vault_pass)
-                    st.session_state.vault_unlocked = True
-                    st.success("Vault unlocked.")
                 except Exception as exc:  # noqa: BLE001 - show the real reason
                     st.session_state.vault_unlocked = False
                     st.error(f"Could not unlock this vault: {exc}")
+                else:
+                    st.session_state.vault_unlocked = True
+                    st.rerun()
     else:
+        st.markdown(
+            '<div class="vcard">'
+            '<div class="vstate"><i></i>No vault yet</div>'
+            '<p>Create one and redactions become reversible. A lost passphrase '
+            'cannot be recovered — that is the point.</p>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        vault_pass = st.text_input(
+            "Vault passphrase", type="password", label_visibility="collapsed",
+            placeholder="Passphrase",
+            help="Decrypts redactions locally — never leaves this machine.",
+        )
         # Typed twice on creation: a typo here would lock out every token this
         # vault ever issues, and there is no recovery path by design.
         vault_confirm = st.text_input(
@@ -593,18 +654,13 @@ with st.sidebar:
             else:
                 vault_obj.create(vault_pass)
                 st.session_state.vault_unlocked = True
-                st.success("Vault created — keep this passphrase safe.")
+                st.rerun()
 
-    if st.session_state.vault_unlocked:
-        st.markdown(
-            '<div class="rail-note"><i class="ok"></i>Unlocked · tokens reversible</div>',
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            '<div class="rail-note"><i></i>Locked · redactions irreversible</div>',
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        '<p class="vpolicy"><b>Reversible</b> Aadhaar · PAN · cards · accounts · IFSC · '
+        'UPI · phone · DOB · names<br><b>Never stored</b> e-mail · passwords · API keys · OTPs</p>',
+        unsafe_allow_html=True,
+    )
 
     st.markdown('<span class="rail-label"><b>03</b>Workspace</span>', unsafe_allow_html=True)
     st.markdown(

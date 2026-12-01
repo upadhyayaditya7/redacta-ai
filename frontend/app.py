@@ -460,6 +460,11 @@ if "doc_input" not in st.session_state:
 vault_obj: Vault = st.session_state.vault
 pipeline: RedactionPipeline = st.session_state.pipeline
 
+# Tab labels double as the selected tab's value, so they are constants.
+_FINDINGS_TAB = "Findings"
+_REDACTED_TAB = "Redacted output"
+_ENGINE_TAB = "Engine"
+
 
 def _load_sample() -> None:
     """Runs before the rerun renders, so the text_area picks the value up."""
@@ -722,6 +727,14 @@ if (run_scan or run_redact) and _have_text:
     st.session_state["text_types"] = types
     if run_redact:
         st.session_state["last_result"] = redact_text(input_text, report, vault_active, types)
+        # Redact is a request for the output, so the output's tab is selected on
+        # the rerun that renders it.  Leaving the reader on Findings meant a
+        # second click — and on a projector, the beat the demo is built around.
+        st.session_state["results_tab"] = _REDACTED_TAB
+    elif run_scan:
+        # A scan is a request for findings, and the previous redaction would
+        # otherwise still be showing one tab over, out of date with this text.
+        st.session_state["results_tab"] = _FINDINGS_TAB
 
 if "text_report" in st.session_state:
     report = st.session_state["text_report"]
@@ -751,8 +764,16 @@ if "text_report" in st.session_state:
         unsafe_allow_html=True,
     )
 
+    # Labels are fixed rather than "Findings · 11", because the selected tab is
+    # held by label: a count that changes between runs would strand the stored
+    # selection.  The count is still in the Results meta line and the stats.
+    # ``on_change="rerun"`` is what makes the selection state-tracking at all —
+    # without it Streamlit ignores the value Redact writes into session state.
     tab1, tab2, tab3 = st.tabs(
-        [f"Findings · {len(report.spans)}", "Redacted output", "Engine"]
+        [_FINDINGS_TAB, _REDACTED_TAB, _ENGINE_TAB],
+        default=st.session_state.get("results_tab", _FINDINGS_TAB),
+        key="results_tab",
+        on_change="rerun",
     )
 
     with tab1:

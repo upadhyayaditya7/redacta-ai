@@ -273,3 +273,50 @@ def test_statement_redaction_removes_names_and_address_but_keeps_labels():
         assert value not in out
     for label in ("Account holder", "Correspondence address", "Payment to"):
         assert label in out
+
+
+def test_name_after_an_honorific_is_detected():
+    """Prose names the holder after a title, away from any field label.
+
+    Regression: every name rule was anchored on a label, so "Mr. Aarav Sharma"
+    and "MRS. MEERA IYER" were not detected at all — the holder's own name went
+    through untouched as soon as it appeared in a sentence.
+    """
+    for text, expected in (
+        ("Mr. Aarav Sharma called about the statement.", "Aarav Sharma"),
+        ("MRS. MEERA IYER met the branch manager.", "MEERA IYER"),
+        ("Dr Ishaan Nair reviewed the file.", "Ishaan Nair"),
+        ("Shri Rohan Verma signed the form.", "Rohan Verma"),
+    ):
+        names = [s.text for s in RegexDetector().detect(text).spans if s.entity_type is EntityType.PERSON]
+        assert names == [expected], f"got {names} in {text!r}"
+
+
+def test_an_honorific_alone_is_not_a_name():
+    for text in ("Mr. Sharma signed it.", "Contact Ms. for the reference number."):
+        spans = RegexDetector().detect(text).spans
+        assert not [s for s in spans if s.entity_type is EntityType.PERSON], text
+
+
+def test_name_in_a_transaction_narration_is_detected():
+    text = "22/10/2026 UPI/AARAV SHARMA/OKICICI/AARAVSHARMA@OKICICI/PAYMENT 425.00"
+    people = [s for s in RegexDetector().detect(text).spans if s.entity_type is EntityType.PERSON]
+    assert [s.text for s in people] == ["AARAV SHARMA"]
+    assert people[0].reason == "all-caps name in a transaction narration"
+
+
+def test_narration_fields_that_are_not_names_are_left_alone():
+    for text in (
+        "22/10/2026 UPI/4820/OKICICI/PAYMENT 425.00",
+        "22/10/2026 UPI/BIGBASKET RETAIL LTD/UPI2863057667/ 1,240.00",
+    ):
+        spans = RegexDetector().detect(text).spans
+        assert not [s for s in spans if s.entity_type is EntityType.PERSON], text
+
+
+def test_honorific_redaction_keeps_the_title_and_drops_the_name():
+    text = "Account holder: Mr. Aarav Sharma\n"
+    report = RedactionPipeline(use_ner=False).analyze(text)
+    out = redact_text(text, report, None).redacted_text
+    assert "Aarav Sharma" not in out
+    assert "Mr." in out and "Account holder" in out

@@ -152,6 +152,17 @@ _NAME_WORD = rf"(?!(?:{_NAME_STOP_RX})\b)[A-Z][a-z]{{2,}}"
 #: Words of one name are joined by spaces, never by a newline — otherwise a
 #: three-word match runs off the end of the line and eats the next field's label.
 _NAME = rf"({_NAME_WORD}(?:[ \t]+{_NAME_WORD}){{1,2}})"
+#: The same name, but printed in capitals.  Transaction narrations put the
+#: payee in all caps (``UPI/AARAV SHARMA/OKICICI/…``) and prose puts it after
+#: an honorific (``MRS. MEERA IYER``), where the title-case pattern above finds
+#: nothing.  The stop words apply in capitals too, so ``BRANCH`` or ``BALANCE``
+#: never pass for a person.
+_NAME_STOP_RX_CAPS = "|".join(sorted(word.upper() for word in _NAME_STOP_WORDS))
+_NAME_CAPS_WORD = rf"(?!(?:{_NAME_STOP_RX_CAPS})\b)[A-Z]{{3,}}"
+_NAME_ANY_WORD = rf"(?:{_NAME_WORD}|{_NAME_CAPS_WORD})"
+#: One name in either casing, as a single capture group, so a span can cover
+#: the name alone and never the honorific or the narration code in front of it.
+_NAME_ANY = rf"({_NAME_ANY_WORD}(?:[ \t]+{_NAME_ANY_WORD}){{1,2}})"
 #: "Account holder Aarav Sharma", "Payment to Rohan Verma"
 _NAME_LABELED = (
     r"(?i:\b(?:account\s*holder|joint\s*holder|primary\s*holder|payment\s+to"
@@ -171,6 +182,16 @@ _NAME_TITLED = (
 _NAME_SIGNATURE = _NAME + r"\s*\(\s*(?i:account\s*holder|joint\s*holder|authorised|authorized)"
 #: Beneficiary/saved-payee table rows put an account number right after the name.
 _NAME_TABLE_ROW = _NAME + r"\s+(?=\d{11,18}\b)"
+#: Honorific plus name: "Mr. Aarav Sharma", "MRS. MEERA IYER", "Dr Ishaan
+#: Nair".  A statement names the holder this way in prose, nowhere near a
+#: field label, and the honorific is the anchor that keeps the capitals honest.
+_NAME_HONORIFIC = (
+    r"(?i:\b(?:mr|mrs|ms|dr|shri|smt|shrimati|kumari|prof|capt)\.?[ \t]+)"
+    + _NAME_ANY
+)
+#: Narration line: the payment mode, a slash, then the payee in capitals and
+#: the next slash that closes the field (``UPI/AARAV SHARMA/OKICICI/…``).
+_NAME_NARRATION = r"(?i:\b(?:upi|neft|imps|rtgs|ach|nach)\s*/\s*)" + _NAME_ANY + r"(?=\s*/)"
 
 #: Everything from the address body to the six-digit PIN that closes it.
 _ADDRESS_BODY = r"([^.;|]{10,120}?[1-9]\d{5})(?!\d)"
@@ -233,7 +254,9 @@ def _validate(entity_type: EntityType, text: str, groups: tuple[str, ...]) -> tu
             return None
         if re.search(_ORG_TAIL, text):
             return None
-        return 0.85, "name after a holder/payee label"
+        if text.isupper():
+            return 0.8, "all-caps name in a transaction narration"
+        return 0.85, "name next to an honorific or a holder/payee label"
     if entity_type is EntityType.LOCATION:
         if text.count(",") < 1 or not re.search(r"\b[1-9]\d{5}\b", text):
             return None
@@ -279,6 +302,8 @@ _RULES: tuple[tuple[EntityType, str, re.Pattern[str], int, int], ...] = (
     (EntityType.PERSON, "Name-titled", re.compile(_NAME_TITLED), 1, 1),
     (EntityType.PERSON, "Name-signature", re.compile(_NAME_SIGNATURE), 1, 1),
     (EntityType.PERSON, "Name-row", re.compile(_NAME_TABLE_ROW), 1, 1),
+    (EntityType.PERSON, "Name-honorific", re.compile(_NAME_HONORIFIC), 1, 1),
+    (EntityType.PERSON, "Name-narration", re.compile(_NAME_NARRATION), 1, 1),
     (EntityType.LOCATION, "Address-label", re.compile(_ADDRESS_LABELED), 1, 1),
     (EntityType.LOCATION, "Address", re.compile(_ADDRESS_RESIDENTIAL), 1, 1),
     (EntityType.INDIAN_MOBILE, "IN-mobile", re.compile(_IN_MOBILE), 0, 0),

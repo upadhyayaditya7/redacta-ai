@@ -125,6 +125,11 @@ _SECRET_SPACED = (
     r"|private[_-]?key|signing secret|webhook secret)\b\s+"
     r"((?=[^\s]*\d)(?=[^\s]*[A-Za-z])[A-Za-z0-9_-]{16,})(?=\s|$)"
 )
+#: The block glyph Redacta prints for a value it cannot reverse.  A run of
+#: blocks is already redacted, not new PII: re-scanning a sanitised document
+#: used to report ``password: ███`` and ``api_key = ███`` as two fresh
+#: leaks, which made clean output look like it still had findings.
+_MASK_ONLY = re.compile(r"[█\s]+")
 _DOB_PREFIX = r"(?i)(?:d\.?o\.?b\.?|dob|date of birth|birth date)\s*[:=-]?\s*"
 _DMY = r"(\d{1,2})[ \-/.]([A-Za-z]{3,9}|\d{1,2})[ \-/.](\d{4})"
 
@@ -330,6 +335,8 @@ class RegexDetector:
                         continue
                 else:
                     start, end = m.start(), m.end()
+                if _MASK_ONLY.fullmatch(text[start:end]):
+                    continue
                 checked = groups[0] if groups else m.group(0)
                 verdict = _validate(entity_type, checked, groups)
                 if verdict is None:

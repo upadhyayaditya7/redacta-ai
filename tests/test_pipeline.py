@@ -93,6 +93,19 @@ def test_secret_span_is_the_key_only():
     assert secret and secret[0].text == "sk_test_51Kx9qqAbCdEfGh123456"
 
 
+def test_a_mask_run_is_not_a_fresh_finding():
+    """Redaction output must come back clean when it is scanned again.
+
+    Regression: the demo's own output reported two new ``critical`` leaks
+    (``password: ███``, ``api_key = ███``) because a mask is just
+    another non-space token to the credential rules.
+    """
+    text = f"Note : password: {'█' * 11} api_key = {'█' * 29}"
+    found = {s.entity_type for s in RegexDetector().detect(text).spans}
+    assert EntityType.PASSWORD not in found
+    assert EntityType.SECRET_KEY not in found
+
+
 def test_password_detected_when_label_and_value_are_in_separate_cells():
     """Table layout: label on one line, password on the next, no colon.
 

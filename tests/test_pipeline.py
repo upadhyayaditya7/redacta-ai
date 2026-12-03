@@ -1,6 +1,7 @@
 """Tests for regex detection and the pipeline merge."""
 
 import random
+import re
 
 from core.entities import EntityType
 from core.pipeline import RedactionPipeline
@@ -79,6 +80,34 @@ def test_value_span_excludes_the_field_label():
     assert dob, "DOB not detected"
     assert dob[0].text == "14/03/1996"
     assert text[dob[0].start:dob[0].end] == "14/03/1996"
+
+
+def test_reference_labels_are_not_read_as_bank_accounts():
+    """``Order No : 884201937651`` is a reference, not an account."""
+    order = RegexDetector().detect("Order No   : 884201937651\n").spans
+    assert not any(s.entity_type is EntityType.BANK_ACCOUNT for s in order)
+    account = RegexDetector().detect("Account No : 884201937651\n").spans
+    assert any(s.entity_type is EntityType.BANK_ACCOUNT for s in account)
+
+
+def test_sample_keeps_its_order_number_out_of_the_findings():
+    """The decoy has to survive the redaction, or it proves nothing.
+
+    The README's differentiator is that a twelve-digit order id is not an
+    Aadhaar; until the sample carried one, there was nothing on screen to
+    point at and nobody could see the claim being kept.
+    """
+    text = document(random.Random(7))
+    order = re.search(r"Order No\s*:\s*(\d{12})", text).group(1)
+    ref = re.search(r"Invoice Ref\s*:\s*(\S+)", text).group(1)
+
+    report = RedactionPipeline(use_ner=False).analyze(text)
+    assert not any(s.start <= text.index(order) < s.end for s in report.spans)
+    assert not any(s.start <= text.index(ref) < s.end for s in report.spans)
+
+    out = redact_text(text, report, None).redacted_text
+    assert order in out, "the order number was redacted"
+    assert ref in out, "the invoice reference was redacted"
 
 
 def test_password_span_is_the_password_only():

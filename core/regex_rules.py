@@ -63,6 +63,15 @@ _UPI = (
     r"(?![A-Za-z0-9._-])"
 )
 _BANK_ACCT = r"(?<!\d)(\d{11,18})(?!\d)"
+#: A reference number is not an account number.  ``Order No : 884201937651``
+#: is a twelve-digit run like any account number, and only the label in front
+#: of it tells the two apart — without this the sample's own decoy would be
+#: "found" as a bank account, which is the exact false positive the order
+#: number exists to disprove.
+_ORDER_LABEL = re.compile(
+    r"(?i)\b(?:order|invoice|bill|receipt|reference|ref|txn|transaction|utr|rrn"
+    r"|awb|tracking)\s*(?:no\.?|number|id|#)?\s*[:#=-]?\s*$"
+)
 #: A mobile never touches a word on its left.  Narration lines glue the mode
 #: code to the reference number (``POS9974100995``) and an unanchored digit run
 #: then reads as a phone; requiring a non-alphanumeric boundary keeps
@@ -336,6 +345,10 @@ class RegexDetector:
                 else:
                     start, end = m.start(), m.end()
                 if _MASK_ONLY.fullmatch(text[start:end]):
+                    continue
+                if entity_type is EntityType.BANK_ACCOUNT and _ORDER_LABEL.search(
+                    text[max(0, start - 32):start]
+                ):
                     continue
                 checked = groups[0] if groups else m.group(0)
                 verdict = _validate(entity_type, checked, groups)

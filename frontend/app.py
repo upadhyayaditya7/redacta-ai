@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html
 import importlib.util
+import shutil
 import sys
 from pathlib import Path
 
@@ -465,6 +466,24 @@ _FINDINGS_TAB = "Findings"
 _REDACTED_TAB = "Redacted output"
 _ENGINE_TAB = "Engine"
 
+# Screenshot redaction needs two things this install may not have: the
+# ``pytesseract`` binding *and* the Tesseract binary.  Advertising images
+# without them can only end in an error frame after a judge hands over a
+# screenshot, so the File panel offers just the formats that can finish here.
+# The gate errs toward "unavailable": hiding a working path costs a feature,
+# showing a broken one costs the demo.
+_TESSERACT_READY = (
+    importlib.util.find_spec("pytesseract") is not None
+    and shutil.which("tesseract") is not None
+)
+_IMAGE_SUFFIXES = ["png", "jpg", "jpeg", "bmp", "webp"]
+_UPLOAD_TYPES = ["pdf", "txt", "md", "csv", "json"] + (
+    list(_IMAGE_SUFFIXES) if _TESSERACT_READY else []
+)
+_UPLOAD_LABEL = "PDF · TXT · CSV · JSON" + (
+    " · PNG · JPG" if _TESSERACT_READY else ""
+)
+
 
 def _load_sample() -> None:
     """Runs before the rerun renders, so the text_area picks the value up."""
@@ -880,14 +899,17 @@ if "text_report" in st.session_state:
 with st.container(border=True):
     st.markdown(
         '<div class="panel-head"><span class="eyebrow">File</span>'
-        '<span class="meta">PDF · PNG · JPG · TXT · CSV · JSON</span></div>',
+        f'<span class="meta">{_UPLOAD_LABEL}</span></div>',
         unsafe_allow_html=True,
     )
     upload = st.file_uploader(
-        "Upload", type=["pdf", "png", "jpg", "jpeg", "bmp", "webp", "txt", "md", "csv", "json"],
+        "Upload", type=_UPLOAD_TYPES,
         label_visibility="collapsed",
         help="Processed locally — the file never leaves this machine.",
     )
+    if not _TESSERACT_READY:
+        st.caption("Screenshot OCR isn't installed on this machine — PDF and text files "
+                   "are supported. Add the Tesseract binary to enable image redaction.")
 
 if upload is not None:
     suffix = Path(upload.name).suffix.lower()

@@ -40,7 +40,7 @@ protects.
   GLiNER zero-shot NER (`urchade/gliner_multi_pii-v1`, Apache-2.0) for names,
   locations and organisations. Degrades gracefully: no torch? Regex still runs.
 - **Text, PDF and screenshot redaction** (PDF via pypdf; images via OCR +
-  painted redaction boxes).
+  painted redaction boxes — OCR needs the Tesseract binary).
 - **Batch mode** — `python app.py batch inbox/ [--watch]` redacts every
   document in a folder (text/PDF/image); `--watch` keeps polling for new
   arrivals, drop-folder style.

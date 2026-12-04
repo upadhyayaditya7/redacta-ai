@@ -72,7 +72,9 @@ python app.py models                          # model stack + AI Hub targets
 streamlit run frontend/app.py                 # the UI
 ```
 
-Tests: `python -m pytest tests -q` (59 passing).
+Tests: `python -m pytest tests -q` — 84 collected, 77 passing, 7 skipped
+(the skips need the optional AI stack: `onnx`, `onnxruntime`, `torch`,
+`qai_hub`).
 
 ## Architecture
 
@@ -80,7 +82,7 @@ Tests: `python -m pytest tests -q` (59 passing).
 core/
   entities.py     entity registry + redaction policy (vault vs irreversible)
   validators.py   Verhoeff / PAN / IFSC / Luhn / date checks
-  regex_rules.py  deterministic detector: 12 rules, overlap resolution, reasons
+  regex_rules.py  deterministic detector: 27 rules, overlap resolution, reasons
   ner_detector.py optional GLiNER wrapper — ONNX first, then PyTorch, then
                   regex-only (always reports which backend ran)
   pipeline.py     regex + NER merge with per-stage timings
@@ -128,8 +130,9 @@ hidden: naive int8 quantisation collapses the model (8.9% argmax agreement,
 ## Status
 
 Working pipeline (detect → explain → redact → vault → reveal → batch → audit),
-57 tests passing. AI tier exported to ONNX, verified, benchmarked, compiled to
-a QNN context binary, and executed on the X Elite HTP (findings: `npu.md`).
+84 tests: 77 passing, 7 skipped without the optional AI stack. AI tier exported
+to ONNX, verified, benchmarked, compiled to a QNN context binary, and executed
+on the X Elite HTP (findings: `npu.md`).
 Roadmap: NPU-viable detector head, embedding vocabulary pruning, OCR polish.
 
 ## License / ownership

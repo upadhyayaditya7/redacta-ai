@@ -113,7 +113,8 @@ python -m models.export_ai_hub --submit     # needs a free AI Hub token
 ```
 
 Measured on CPU (see [`benchmarks/npu.md`](benchmarks/npu.md)): regex tier
-**0.27 ms/doc**, AI tier **~285 ms/doc** warm — which is exactly the case for
+**under 1 ms/doc** (0.69 ms measured today with the 27-rule set), AI tier
+**~285 ms/doc** warm — which is exactly the case for
 moving the graph onto the HTP. Two findings are recorded there rather than
 hidden: naive int8 quantisation collapses the model (8.9% argmax agreement,
 0 of 9 entities found); Hexagon fp16 execution fails the same way (`npu.md` §2b);
@@ -125,7 +126,7 @@ hidden: naive int8 quantisation collapses the model (8.9% argmax agreement,
 | Cloud PII APIs (DLP / Comprehend…) | ❌ raw PII leaves the device | ~500 ms + upload | ❌ generic entities | ❌ |
 | Generic on-device NER | ✅ local | ~300 ms | ❌ no checksums — a 12-digit order ID gets flagged as Aadhaar | ❌ |
 | Regex suites only | ✅ local | ~0.3 ms | ⚠️ pattern-only | ❌ |
-| **Redacta AI** | ✅ zero cloud (verify with a packet capture during the demo) | **0.27 ms regex · ~285 ms AI** | ✅ Verhoeff / PAN / IFSC / Luhn | ✅ encrypted local vault + audit trail |
+| **Redacta AI** | ✅ zero cloud (verify with a packet capture during the demo) | **<1 ms regex (0.69 ms measured today) · ~285 ms AI** | ✅ Verhoeff / PAN / IFSC / Luhn | ✅ encrypted local vault + audit trail |
 
 ## Status
 

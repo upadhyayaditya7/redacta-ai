@@ -245,7 +245,7 @@ def build_cover() -> list:
         ["Challenge", "Snapdragon® AI Lab Build &amp; Present Challenge"],
         ["Participant", "Individual entry"],
         ["Submission", "Solution proposal + working codebase"],
-        ["Status", "31 tests passing · AI model exported to ONNX · NPU compile pending token"],
+        ["Status", "84 tests (77 passing) · AI model exported to ONNX · NPU compile pending token"],
         ["Repository", "github.com/upadhyayaditya7/redacta-ai"],
     ]
     meta_rows = [[Paragraph(f"<b>{r[0]}</b>", styles["TableCell"]),
@@ -410,7 +410,7 @@ def build():
     ))
     story.extend(bullet(
         "<b>The AI tier is the bottleneck, and NPUs are the fix.</b> The "
-        "deterministic regex tier answers in <b>0.27 ms</b>; the AI tier costs "
+        "deterministic regex tier answers in <b>under 1 ms</b>; the AI tier costs "
         "<b>~285 ms</b> per document on CPU. Moving that graph onto the Hexagon "
         "HTP makes AI-grade redaction interactive."
     ))
@@ -425,7 +425,7 @@ def build():
     story.extend(subsection("NPU benchmark (measured)"))
     npu_headers = ["Configuration", "Runtime", "Mean", "p95", "Docs/s"]
     npu_rows = [
-        ["Regex + checksums", "CPU", "0.27 ms", "0.32 ms", "3,659"],
+        ["Regex + checksums", "CPU", "0.69 ms", "0.94 ms", "1,451"],
         ["Regex + AI tier (warm)", "ONNX Runtime, CPU", "284.7 ms", "287.9 ms", "3.5"],
         ["GLiNER-PII graph", "Hexagon NPU (HTP)", "executed ✓", "see note", "—"],
     ]
@@ -445,8 +445,8 @@ def build():
 
     story.extend(subsection("Two-tier detection"))
     story.extend(body(
-        "<b>Tier 1 (deterministic floor):</b> 12 regex rules with checksum "
-        "validation. Runs in ~0.27 ms, zero dependencies, always available. "
+        "<b>Tier 1 (deterministic floor):</b> 27 regex rules with checksum "
+        "validation. Runs in ~0.7 ms, zero dependencies, always available. "
         "Each candidate is validated before flagging — a random 12-digit order "
         "ID is rejected."
     ))
@@ -465,9 +465,9 @@ def build():
         "└────────────────────────┬────────────────────────────────┘\n"
         "                         ▼\n"
         "┌─────────────────────────────────────────────────────────┐\n"
-        "│  Tier 1: 12 regex rules + checksum validation           │\n"
+        "│  Tier 1: 27 regex rules + checksum validation           │\n"
         "│  Verhoeff · Luhn · PAN holder · IFSC format             │\n"
-        "│  Latency: ~0.27 ms/doc                                  │\n"
+        "│  Latency: ~0.69 ms/doc                                  │\n"
         "└────────────────────────┬────────────────────────────────┘\n"
         "                         ▼\n"
         "┌─────────────────────────────────────────────────────────┐\n"
@@ -493,7 +493,7 @@ def build():
         "Pure standard-library crypto — no third-party dependency. "
         "PBKDF2-HMAC-SHA256 (200k iterations) for key derivation, "
         "HMAC-SHA256 for integrity. Wrong passphrase → refusal. "
-        "Tampering → detected. All tested (31 tests, including "
+        "Tampering → detected. All tested (84 tests, including "
         "adversarial vault tests)."
     ))
 
@@ -570,7 +570,7 @@ def build():
          "for safe demos."],
         ["Presentation\n& Documentation",
          "This proposal, README, accuracy comparison table, NPU benchmark "
-         "table, 30-commit history, 31 passing tests."],
+         "table, 77-commit history, 84 tests (77 passing)."],
     ]
     story.append(Spacer(1, 4))
     story.append(make_table(eval_headers, eval_rows,
@@ -580,7 +580,7 @@ def build():
     story.extend(section("7", "Repository &amp; Reproducibility"))
     story.extend(body(
         "The full codebase is public at "
-        "<b>github.com/upadhyayaditya7/redacta-ai</b> with 30 commits of "
+        "<b>github.com/upadhyayaditya7/redacta-ai</b> with 77 commits of "
         "reviewable, incremental history. Judges can clone and run it."
     ))
 
@@ -602,7 +602,7 @@ def build():
 
     story.extend(subsection("Test suite"))
     story.extend(body(
-        "<b>31 tests passing</b> — validators, regex detection, vault crypto, "
+        "<b>84 tests (77 passing)</b> — validators, regex detection, vault crypto, "
         "redaction engine, pipeline, batch mode, audit trail, ONNX export, "
         "and headless UI smoke test."
     ))
@@ -681,7 +681,7 @@ def build():
     story.append(Spacer(1, 1 * cm))
     story.extend(horizontal_rule())
     story.extend(body(
-        "This proposal accompanies a working codebase (30 commits, 31 tests) "
+        "This proposal accompanies a working codebase (77 commits, 84 tests) "
         "at <b>github.com/upadhyayaditya7/redacta-ai</b>. All benchmarks are "
         "measured, not estimated. Sample data is synthetic — no real identifiers "
         "anywhere."

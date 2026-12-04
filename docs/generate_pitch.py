@@ -190,7 +190,7 @@ def slide_architecture(prs):
     title_bar(s, "Architecture", "Two tiers: a deterministic floor, an AI ceiling")
     flow = [
         ("Input", "text · PDF · screenshot (OCR)"),
-        ("Tier 1 — Regex + checksums", "12 rules · Verhoeff / Luhn / IFSC · 0.27 ms"),
+        ("Tier 1 — Regex + checksums", "27 rules · Verhoeff / Luhn / IFSC · <1 ms"),
         ("Tier 2 — GLiNER NER (ONNX)", "names · orgs · DOBs · 285 ms warm"),
         ("Redaction engine", "permanent scrub or encrypted vault"),
         ("Audit trail", "JSON log, hints only — no raw PII"),
@@ -282,7 +282,7 @@ def slide_deployment(prs):
         ("Zero special hardware needed to run: ", "CPU-only ONNX Runtime, no torch at inference; the regex tier runs with the AI stack absent entirely."),
         ("Built on a conventional PC, validated on the target: ", "development happened on an Intel machine; NPU validation used AI Hub's cloud Snapdragon X Elite CRD — the exact hardware the challenge targets."),
         ("Two front doors: ", "python app.py … CLI for scripts and batch folders, Streamlit UI with file upload + download buttons for everyone else."),
-        ("38 tests, every benchmark reproducible ", "with one command; sample data is synthetic — no real identifiers anywhere."),
+        ("84 tests (77 passing), every benchmark reproducible ", "with one command; sample data is synthetic — no real identifiers anywhere."),
     ])
     footer(s, 8, TOTAL)
 
@@ -310,7 +310,7 @@ def slide_close(prs):
     p = tf2.paragraphs[0]
     set_runs(p, [
         ("github.com/upadhyayaditya7/redacta-ai", 16, True, CYAN),
-        ("   ·   38 tests   ·   benchmarks/npu.md   ·   docs/Redacta_AI_Proposal.pdf", 14, False, GREY),
+        ("   ·   84 tests   ·   benchmarks/npu.md   ·   docs/Redacta_AI_Proposal.pdf", 14, False, GREY),
     ])
     footer(s, 10, TOTAL)
 

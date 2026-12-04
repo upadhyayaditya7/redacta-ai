@@ -1,7 +1,8 @@
 # Redacta AI — Challenge Proposal (draft for Sep 30 submission)
 
 > Submission: Snapdragon® AI Lab Build & Present Challenge · individual entry
-> Status: working product + 31 tests; AI model exported to ONNX and verified
+> Status: working product + 84 tests (77 passing, 7 skipped without the
+> optional AI stack); AI model exported to ONNX and verified
 > on-device; QNN compile/profile pending an AI Hub API token.
 
 ## 1. Problem
@@ -34,7 +35,8 @@ black boxes.
 - **Private by architecture:** the Hexagon NPU runs the detection model with
   data resident in local memory — no cloud round-trip exists to leak.
 - **The AI tier is the bottleneck, and NPUs are the fix.** Measured on CPU on
-  this machine: the deterministic regex tier answers a document in **0.27 ms**,
+  this machine: the deterministic regex tier answers a document in **under
+  1 ms** (0.69 ms measured today, 27 rules),
   while the GLiNER-PII AI tier costs **~285 ms per document** warm. The AI tier
   is what finds names, organisations and locations that regex cannot express.
   Moving *that* graph onto the Hexagon HTP is precisely what makes AI-grade
@@ -48,7 +50,7 @@ black boxes.
 
 | Tier | Model / engine | Role | Runtime today |
 |---|---|---|---|
-| 1 (floor) | 12 deterministic rules + checksums (Verhoeff, Luhn, PAN/IFSC) | Aadhaar, PAN, IFSC, UPI, cards, secrets | CPU, **0.27 ms/doc** |
+| 1 (floor) | 27 deterministic rules + checksums (Verhoeff, Luhn, PAN/IFSC) | Aadhaar, PAN, IFSC, UPI, cards, secrets | CPU, **under 1 ms/doc** (0.69 ms today) |
 | 2 (AI) | `urchade/gliner_multi_pii-v1` (Apache-2.0), 289M params | names, locations, orgs, DOB | **ONNX Runtime on CPU, ~285 ms/doc** → QNN/Hexagon NPU |
 | 3 (roadmap) | docTR OCR ONNX | screenshots/scans | NPU |
 | Vault | stdlib crypto (PBKDF2 + HMAC) | reversible redaction | local, ~ms |

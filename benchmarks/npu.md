@@ -14,8 +14,18 @@ or fetched from a real Qualcomm AI Hub job. Nothing is estimated.
 
 | Configuration | Runtime | Mean | p95 | Docs/s |
 |---|---|---|---|---|
-| Regex + checksums only (deterministic floor) | CPython | 0.27 ms | 0.32 ms | 3658.7 |
+| Regex + checksums only (deterministic floor) | CPython | 0.69 ms | 0.94 ms | 1451 |
 | Regex + AI tier, warm (419-char doc) | ONNX Runtime, CPU | 284.7 ms | 287.9 ms | 3.5 |
+
+The floor row was re-measured today (`python app.py bench`, 30 runs + 3
+warmup, 481-char sample) **after the rule set grew from 12 to 27** — which
+is why it is no longer the earlier run's 0.27 ms. On a shared dev laptop it
+moves ~0.4–0.9 ms mean between runs, so quote that row as "under a
+millisecond", never as a fixed constant. The AI row is the earlier
+session's measurement on the 419-char sample and was **not** re-timed here:
+this machine has no `onnxruntime`/`torch`, and the statement has since
+grown to 481 chars (+15%). Re-time it with `python -m models.export_ai_hub
+--all` on a machine with the AI stack.
 
 Warm run = regex 0.38 ms + AI tier 281.8 ms (backend: onnx), finding 11 entities. Cold start (model + ONNX session init) is 5286.2 ms, so the AI tier is warm-loaded once per session, not once per document.
 

@@ -84,8 +84,9 @@ is freezing the pooling indices at export time.
 
 ## Why the NPU matters here
 
-Measured on CPU: the deterministic regex tier answers a document in **0.27 ms**,
-while the AI tier costs **~285 ms** per document (warm). The AI tier is what
+Measured on CPU: the deterministic regex tier answers a document in **under
+1 ms** (0.69 ms measured today, 27 rules),while the AI tier costs **~285 ms** per document (warm; measured on the
+earlier 419-char sample). The AI tier is what
 finds names and organisations that regex cannot express — so it is exactly the
 part that needs the Hexagon HTP to become interactive.
 
